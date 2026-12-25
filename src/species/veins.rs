@@ -1,5 +1,7 @@
 use crate::venation::{Fan, Vein, Venation, rail, vein};
 
+const SUBCOSTA: (f32, f32, f32) = (0.55, 0.68, 0.6);
+
 pub struct Frame {
     pub nodus: f32,
     pub stigma: (f32, f32),
@@ -10,9 +12,23 @@ pub struct Frame {
 fn front(frame: &Frame) -> Vec<Vein> {
     let Frame { nodus, stigma, depth, weight } = *frame;
     vec![
-        rail(1.5 * weight, &[(0.0, depth * 0.4), (nodus * 0.5, depth * 0.5), (nodus - 0.03, depth * 0.42), (nodus, 0.0)]),
+        rail(1.5 * weight, &[(0.0, depth * SUBCOSTA.0), (nodus * 0.5, depth * SUBCOSTA.1), (nodus - 0.03, depth * SUBCOSTA.2), (nodus, 0.0)]),
         rail(2.2 * weight, &[(0.0, depth * 0.8), (nodus * 0.5, depth), (nodus, depth * 0.95), (stigma.0, depth * 0.62), (stigma.1, depth * 0.55), (0.98, depth * 0.35)]),
         rail(2.2 * weight, &[(nodus, 0.0), (nodus + 0.004, depth * 0.5), (nodus + 0.012, depth * 1.25)]),
+    ]
+}
+
+fn ladders(frame: &Frame) -> Vec<[Vein; 2]> {
+    let Frame { nodus, stigma, depth, .. } = *frame;
+    let across = |stops: [f32; 4], shares: [f32; 4]| rail(0.0, &std::array::from_fn::<_, 4, _>(|index| (stops[index], depth * shares[index])));
+    let inner = [0.0, nodus * 0.5, nodus - 0.03, nodus - 0.005];
+    let outer = [nodus + 0.01, stigma.0 - 0.006, stigma.1 + 0.01, 0.98];
+    vec![
+        [across(inner, [0.0; 4]), across(inner, [SUBCOSTA.0, SUBCOSTA.1, SUBCOSTA.2, SUBCOSTA.2])],
+        [across(inner, [SUBCOSTA.0, SUBCOSTA.1, SUBCOSTA.2, SUBCOSTA.2]), across(inner, [0.8, 1.0, 0.96, 0.95])],
+        [across(outer, [0.0; 4]), across(outer, [0.95, 0.62, 0.55, 0.35])],
+        [across(inner, [0.8, 1.0, 0.96, 0.95]), across(inner, [1.0, 1.2, 1.3, 1.3])],
+        [across(outer, [0.95, 0.62, 0.55, 0.35]), across(outer, [1.3, 1.13, 1.1, 0.8])],
     ]
 }
 
@@ -47,7 +63,7 @@ pub fn dragonfly_fore(frame: Frame) -> Venation {
         vein(1.2 * weight, &[(0.14, 0.37), (0.2, 0.39), (0.17, 0.6)]),
         rail(1.2 * weight, &[(0.12, frame.depth), (0.125, frame.depth * 1.6)]),
     ];
-    Venation { veins: joined(joined(front(&frame), stigma_ends(&frame)), details), sweeps }
+    Venation { veins: joined(joined(front(&frame), stigma_ends(&frame)), details), sweeps, ladders: ladders(&frame) }
 }
 
 pub fn dragonfly_hind(frame: Frame) -> Venation {
@@ -69,7 +85,7 @@ pub fn dragonfly_hind(frame: Frame) -> Venation {
         vein(1.0 * weight, &[(0.06, 0.46), (0.1, 0.62), (0.16, 0.7), (0.2, 0.62)]),
         rail(1.2 * weight, &[(0.09, frame.depth), (0.095, frame.depth * 1.4)]),
     ];
-    Venation { veins: joined(joined(front(&frame), stigma_ends(&frame)), details), sweeps }
+    Venation { veins: joined(joined(front(&frame), stigma_ends(&frame)), details), sweeps, ladders: ladders(&frame) }
 }
 
 pub fn demoiselle(frame: Frame, count: usize) -> Venation {
@@ -79,11 +95,13 @@ pub fn demoiselle(frame: Frame, count: usize) -> Venation {
     let fan = main.veins(1.2 * frame.weight).into_iter().rev();
     let sweeps = std::iter::once(radial).chain(fan).chain(std::iter::once(base)).collect();
     let Frame { depth, weight, .. } = frame;
-    let veins = vec![
-        rail(1.0 * weight, &[(0.0, depth * 0.4), (0.3, depth * 0.45), (0.8, depth * 0.4), (0.97, depth * 0.25)]),
-        rail(1.6 * weight, &[(0.0, depth * 0.8), (0.3, depth * 0.9), (0.8, depth * 0.8), (0.98, depth * 0.45)]),
-    ];
-    Venation { veins, sweeps }
+    let across = |width: f32, shares: [f32; 4]| rail(width * weight, &[(0.0, depth * shares[0]), (0.3, depth * shares[1]), (0.8, depth * shares[2]), (0.97, depth * shares[3])]);
+    let costa = across(0.0, [0.0; 4]);
+    let subcosta = across(1.0, [0.4, 0.45, 0.4, 0.25]);
+    let radius = across(1.6, [0.8, 0.9, 0.8, 0.45]);
+    let sector = across(0.0, [1.0, 1.24, 1.13, 0.9]);
+    let ladders = vec![[costa, subcosta.clone()], [subcosta.clone(), radius.clone()], [radius.clone(), sector]];
+    Venation { veins: vec![subcosta, radius], sweeps, ladders }
 }
 
 pub fn damselfly(frame: Frame) -> Venation {
@@ -96,17 +114,19 @@ pub fn damselfly(frame: Frame) -> Venation {
         vein(1.1 * weight, &[(0.02, 0.56), (0.14, 0.58), (nodus, 0.62), (0.48, 0.72), (0.61, 0.88), (0.69, 1.0)]),
         vein(1.1 * weight, &[(0.0, 0.7), (0.1, 0.72), (nodus * 0.7, 0.76), (nodus, 0.84), (0.44, 0.93), (0.5, 1.0)]),
     ];
-    Venation { veins: joined(front(&frame), stigma_ends(&frame)), sweeps }
+    Venation { veins: joined(front(&frame), stigma_ends(&frame)), sweeps, ladders: ladders(&frame) }
 }
 
 pub fn lacewing(depth: f32, weight: f32, forks: usize) -> Venation {
     let upper = Fan { count: forks, start: (0.12, 0.72), stem: (0.44, 0.34), finish: (0.5, 0.98), sweep: 0.5 };
     let lower = Fan { count: forks, start: (0.02, 0.34), stem: (0.66, 0.62), finish: (0.1, 0.47), sweep: 0.4 };
+    let subcosta = rail(2.2 * weight, &[(0.0, depth * 0.55), (0.2, depth * 0.8), (0.6, depth), (0.85, depth * 0.7), (0.97, depth * 0.3)]);
+    let costa = rail(0.0, &[(0.0, 0.0), (0.2, 0.0), (0.6, 0.0), (0.85, 0.0), (0.97, 0.0)]);
     let veins = vec![
-        rail(2.2 * weight, &[(0.0, depth * 0.55), (0.2, depth * 0.8), (0.6, depth), (0.85, depth * 0.7), (0.97, depth * 0.3)]),
+        subcosta.clone(),
         rail(1.6 * weight, &[(0.0, depth * 0.8), (0.2, depth * 1.08), (0.6, depth * 1.3), (0.85, depth), (0.97, depth * 0.5)]),
         vein(1.4 * weight, &[(0.0, 0.6), (0.2, 0.6), (0.4, 0.7), (0.47, 0.9), (0.49, 1.0)]),
     ];
     let sweeps = upper.veins(weight).into_iter().rev().chain(lower.veins(weight).into_iter().rev()).collect();
-    Venation { veins, sweeps }
+    Venation { veins, sweeps, ladders: vec![[costa, subcosta]] }
 }

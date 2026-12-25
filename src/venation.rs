@@ -1,6 +1,7 @@
-use crate::curve::{open_curve, project};
+use crate::curve::{open_curve, polygon_distance, project};
 use crate::noise;
 use glam::{IVec2, Vec2, ivec2, vec2};
+use std::ops::Range;
 
 pub const STATIONS: [f32; 13] = [0.02, 0.06, 0.12, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.88, 0.94, 0.98];
 const BROAD_BASE: f32 = 40.0;
@@ -15,7 +16,12 @@ const GRID_MARGIN: f32 = 4.0;
 const SPLAT_REACH: f32 = 5.0;
 const BARRIER: f32 = 0.36;
 const HEAL_PASSES: usize = 3;
-const RELAX_PASSES: usize = 9;
+const RELAX_PASSES: usize = 7;
+const RUNG_GAP: f32 = 0.95;
+const RUNG_JITTER: f32 = 0.35;
+const RUNG_GIVE: f32 = 0.12;
+const CLEARANCE: f32 = 0.95;
+const LANE_MARGIN: f32 = 1.6;
 const RELAX_STRIDE: usize = 2;
 const BUCKET_SPARE: f32 = 1.35;
 const WIDE_SEARCH: i32 = 3;
@@ -23,10 +29,10 @@ const VEIN_WOBBLE: f32 = 1.6;
 const VEIN_WOBBLE_FREQUENCY: f32 = 0.012;
 const DEEPEST: f32 = 0.55;
 const RAY_STEPS: usize = 40;
-const SPLIT_GAP: f32 = 1.5;
+const SPLIT_GAP: f32 = 1.45;
 const MERGE_GAP: f32 = 0.8;
 const SPLIT_JITTER: f32 = 0.16;
-const SPLIT_DEPTH: u32 = 5;
+const SPLIT_DEPTH: u32 = 8;
 const FORK_JITTER: f32 = 3.0;
 const SPROUT: f32 = 5.0;
 const SPROUT_FLOOR: f32 = 0.35;
@@ -173,6 +179,7 @@ impl Vein {
 pub struct Venation {
     pub veins: Vec<Vein>,
     pub sweeps: Vec<Vein>,
+    pub ladders: Vec<[Vein; 2]>,
 }
 
 struct Filling<'a> {
@@ -180,10 +187,11 @@ struct Filling<'a> {
     cells: Cells,
     seed: u32,
     rays: Vec<Vec<Vec2>>,
+    rungs: Vec<Vec2>,
 }
 
 impl Filling<'_> {
-    fn split(&mut self, upper: &[Vec2], lower: &[Vec2], from: usize, depth: u32) {
+    fn split(&mut self, [upper, lower]: [&[Vec2]; 2], span: Range<usize>, depth: u32) {
         let key = ivec2(self.rays.len() as i32, depth as i32);
         let share = 0.5 + SPLIT_JITTER * (noise::random(key, self.seed ^ 0x71) - 0.5);
         let middle: Vec<Vec2> = upper.iter().zip(lower).map(|(a, b)| a.lerp(*b, share)).collect();
@@ -191,15 +199,31 @@ impl Filling<'_> {
             let gap = path_distance(upper, middle[step]).min(path_distance(lower, middle[step])) * 2.0;
             gap / self.cells.size(self.shape, middle[step])
         };
-        let Some(start) = (from..RAY_STEPS - 1).find(|&step| room(step) > SPLIT_GAP) else { return };
-        if depth == 0 {
-            return;
-        }
-        let start = (start + (noise::random(key, self.seed ^ 0x72) * FORK_JITTER) as usize).min(RAY_STEPS - 2);
-        let end = (start + 1..=RAY_STEPS).find(|&step| room(step) < MERGE_GAP).unwrap_or(RAY_STEPS);
+        let fork = span.clone().find(|&step| step + 1 < span.end && room(step) > SPLIT_GAP).filter(|_| depth > 0);
+        let Some(fork) = fork else { return self.climb([upper, lower], span) };
+        let start = (fork + (noise::random(key, self.seed ^ 0x72) * FORK_JITTER) as usize).min(span.end - 2);
+        let end = (start + 1..span.end).find(|&step| room(step) < MERGE_GAP).unwrap_or(span.end - 1);
         self.rays.push(middle[start..=end].to_vec());
-        self.split(upper, &middle, start, depth - 1);
-        self.split(&middle, lower, start, depth - 1);
+        self.climb([upper, lower], span.start..start + 1);
+        self.split([upper, &middle], start..end + 1, depth - 1);
+        self.split([&middle, lower], start..end + 1, depth - 1);
+        self.split([upper, lower], end..span.end, depth - 1);
+    }
+
+    fn climb(&mut self, [upper, lower]: [&[Vec2]; 2], span: Range<usize>) {
+        let middle: Vec<Vec2> = upper[span.clone()].iter().zip(&lower[span]).map(|(a, b)| a.lerp(*b, 0.5)).collect();
+        let mut travelled = 0.5;
+        for pair in middle.windows(2) {
+            let size = self.cells.size(self.shape, pair[0]) * RUNG_GAP;
+            let steps = pair[0].distance(pair[1]) / size;
+            travelled += steps;
+            while travelled >= 1.0 {
+                travelled -= 1.0;
+                let key = ivec2(self.rungs.len() as i32, 0);
+                let shift = (noise::random(key, self.seed ^ 0x73) - 0.5) * RUNG_JITTER;
+                self.rungs.push(pair[1].lerp(pair[0], (travelled + shift) / steps.max(f32::EPSILON)));
+            }
+        }
     }
 }
 
@@ -431,17 +455,24 @@ impl Network {
             raster.splat(&mut lines, &path, |_| 0.0);
             raster.splat(&mut thick, &path, |t| vein.width * 0.5 * (1.0 - TAPER * t) * (t * SPROUT).clamp(SPROUT_FLOOR, 1.0));
         }
-        let mut filling = Filling { shape, cells, seed, rays: Vec::new() };
+        let mut filling = Filling { shape, cells, seed, rays: Vec::new(), rungs: Vec::new() };
         let sweeps: Vec<Vec<Vec2>> = venation.sweeps.iter().map(|vein| resample(&trace(vein))).collect();
         for pair in sweeps.windows(2) {
-            filling.split(&pair[0], &pair[1], 0, SPLIT_DEPTH);
+            filling.split([&pair[0], &pair[1]], 0..RAY_STEPS + 1, SPLIT_DEPTH);
+        }
+        let filed = filling.rungs.len();
+        let mut lanes = Vec::new();
+        for ladder in &venation.ladders {
+            let [upper, lower] = ladder.each_ref().map(|vein| resample(&trace(vein)));
+            filling.climb([&upper, &lower], 0..RAY_STEPS + 1);
+            lanes.push(upper.into_iter().chain(lower.into_iter().rev()).collect::<Vec<_>>());
         }
         for ray in &filling.rays {
             raster.splat(&mut lines, ray, |_| 0.0);
             raster.splat(&mut fine, ray, |_| 0.0);
         }
         let regions = raster.regions(shape, &lines);
-        let sites = scatter(shape, &raster, &regions, cells, seed);
+        let sites = settle(&filling, (filed, &lanes), (&raster, &regions));
         Network { low, width: raster.width, height: raster.height, regions, veins: thick, rays: fine, rim, sites }
     }
 
@@ -488,33 +519,42 @@ impl Network {
     }
 }
 
-fn scatter(shape: &Shape, raster: &Raster, regions: &[u16], cells: Cells, seed: u32) -> Sites {
-    let fine = cells.root.min(cells.margin);
+fn settle(filling: &Filling, (filed, lanes): (usize, &[Vec<Vec2>]), (raster, regions): (&Raster, &[u16])) -> Sites {
+    let Filling { shape, cells, seed, .. } = *filling;
     let region_at = |point: Vec2| {
         let slot = (point - raster.low) / GRID_STEP;
         let is_inside = slot.x >= 0.0 && slot.y >= 0.0 && (slot.x as usize) < raster.width && (slot.y as usize) < raster.height;
         if is_inside { regions[slot.y as usize * raster.width + slot.x as usize] } else { OUTSIDE }
     };
+    let placed = |point: Vec2| Some((point, region_at(point))).filter(|spot| spot.1 != OUTSIDE);
+    let mut spots: Vec<(Vec2, u16)> = filling.rungs.iter().copied().filter_map(placed).collect();
+    let bucket = cells.root.max(cells.margin) * BUCKET_SPARE;
+    let ladder = Sites::new(spots.clone(), raster, bucket);
+    let is_clear = |&(point, region): &(Vec2, u16)| {
+        let nearest = ladder.nearest(point, region).map_or(f32::MAX, |(index, _)| ladder.spots[index as usize].0.distance(point));
+        let size = cells.size(shape, point);
+        nearest > size * CLEARANCE && lanes.iter().all(|lane| polygon_distance(lane, point) > size * LANE_MARGIN)
+    };
+    let fine = cells.root.min(cells.margin);
     let columns = (raster.width as f32 * GRID_STEP / fine) as i32 + 1;
     let rows = (raster.height as f32 * GRID_STEP / fine) as i32 + 1;
-    let spots = (0..rows)
-        .flat_map(|row| (0..columns).map(move |column| ivec2(column, row)))
-        .filter_map(|slot| {
-            let jitter = vec2(noise::random(slot, seed), noise::random(slot, seed ^ 0x51));
-            let point = raster.low + (slot.as_vec2() + jitter) * fine;
-            let region = region_at(point);
-            let keep = (fine / cells.size(shape, point)).powi(2);
-            (region != OUTSIDE && noise::random(slot, seed ^ 0x52) < keep).then_some((point, region))
-        })
-        .collect();
-    let mut sites = Sites::new(spots, raster, cells.root.max(cells.margin) * BUCKET_SPARE);
+    let slots = (0..rows).flat_map(|row| (0..columns).map(move |column| ivec2(column, row)));
+    let rungs = filling.rungs[..filed].iter().filter(|&&rung| region_at(rung) != OUTSIDE).count();
+    let ladders = rungs..spots.len();
+    spots.extend(slots.filter_map(|slot| {
+        let jitter = vec2(noise::random(slot, seed), noise::random(slot, seed ^ 0x51));
+        let point = raster.low + (slot.as_vec2() + jitter) * fine;
+        let keep = (fine / cells.size(shape, point)).powi(2);
+        placed(point).filter(|spot| noise::random(slot, seed ^ 0x52) < keep && is_clear(spot))
+    }));
+    let mut sites = Sites::new(spots, raster, bucket);
     for _ in 0..RELAX_PASSES {
-        relax(&mut sites, raster, regions, |point| cells.size(shape, point).powi(-2));
+        relax(&mut sites, &ladders, (raster, regions), |point| cells.size(shape, point).powi(-2));
     }
     sites
 }
 
-fn relax(sites: &mut Sites, raster: &Raster, regions: &[u16], density: impl Fn(Vec2) -> f32) {
+fn relax(sites: &mut Sites, ladders: &Range<usize>, (raster, regions): (&Raster, &[u16]), density: impl Fn(Vec2) -> f32) {
     let mut sums = vec![(Vec2::ZERO, 0.0); sites.spots.len()];
     for row in (0..raster.height).step_by(RELAX_STRIDE) {
         for column in (0..raster.width).step_by(RELAX_STRIDE) {
@@ -530,9 +570,10 @@ fn relax(sites: &mut Sites, raster: &Raster, regions: &[u16], density: impl Fn(V
             }
         }
     }
-    for (spot, (total, weight)) in sites.spots.iter_mut().zip(sums) {
+    for (index, (spot, (total, weight))) in sites.spots.iter_mut().zip(sums).enumerate() {
         if weight > 0.0 {
-            spot.0 = total / weight;
+            let give = if index < ladders.start { RUNG_GIVE } else if index < ladders.end { 0.0 } else { 1.0 };
+            spot.0 = spot.0.lerp(total / weight, give);
         }
     }
     sites.index();
@@ -550,7 +591,7 @@ mod tests {
     #[test]
     fn should_split_cells_along_the_vein_when_a_vein_crosses_the_wing() {
         let shape = paddle();
-        let venation = Venation { veins: vec![vein(1.0, &[(0.0, 0.5), (0.5, 0.5), (1.0, 0.5)])], sweeps: Vec::new() };
+        let venation = Venation { veins: vec![vein(1.0, &[(0.0, 0.5), (0.5, 0.5), (1.0, 0.5)])], sweeps: Vec::new(), ladders: Vec::new() };
         let network = Network::grow(&shape, &venation, Cells { root: 8.0, margin: 6.0 }, 7);
         for x in 40..260 {
             let (above, below) = (vec2(x as f32, -6.0), vec2(x as f32, 6.0));
@@ -562,9 +603,9 @@ mod tests {
     fn should_fork_more_rays_when_cells_are_smaller() {
         let shape = paddle();
         let count = |size: f32| {
-            let mut filling = Filling { shape: &shape, cells: Cells { root: size, margin: size }, seed: 3, rays: Vec::new() };
+            let mut filling = Filling { shape: &shape, cells: Cells { root: size, margin: size }, seed: 3, rays: Vec::new(), rungs: Vec::new() };
             let edge = |y: f32| resample(&[vec2(50.0, 0.0), vec2(250.0, y)]);
-            filling.split(&edge(-30.0), &edge(30.0), 0, SPLIT_DEPTH);
+            filling.split([&edge(-30.0), &edge(30.0)], 0..RAY_STEPS + 1, SPLIT_DEPTH);
             filling.rays.len()
         };
         assert!(count(5.0) > count(15.0));

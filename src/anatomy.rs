@@ -15,14 +15,20 @@ const DENSITY_SHARE: f32 = 0.45;
 const RELIEF_FREQUENCY: f32 = 0.3;
 const PLATE_LEAN: f32 = 0.95;
 const PLATE_SPLIT: f32 = 0.42;
-const PLATE_SPLIT_SHADE: f32 = 0.55;
-const PLATE_VALLEY: f32 = 0.2;
+const PLATE_SPLIT_SHADE: f32 = 0.3;
+const PLATE_VALLEY: f32 = 0.14;
+const PLATE_CROWN: f32 = 0.42;
+const PLATE_GLOW: f32 = 0.9;
+const PLATE_SHADOW: f32 = 0.5;
 const SILHOUETTE_FREQUENCY: f32 = 0.16;
-const SILHOUETTE: f32 = 3.2;
+const SILHOUETTE: f32 = 2.2;
 const PLATE_FAN: f32 = 0.022;
-const PLATE_STRETCH: Vec2 = Vec2::new(1.7, 0.7);
+const PLATE_STRETCH: Vec2 = Vec2::new(1.1, 0.6);
+const PLATE_MERGE_FREQUENCY: f32 = 0.11;
+const FURROW: (f32, f32, f32) = (14.0, 4.5, 0.6);
+const PLATE_BLEND: f32 = 0.3;
 const PLATE_VARY: f32 = 0.7;
-const PLATE_CREASE: f32 = 0.07;
+const PLATE_CREASE: f32 = 0.05;
 const PLATE_WARP_FREQUENCY: f32 = 0.09;
 const PLATE_WARP: f32 = 6.0;
 const RIM_POWER: i32 = 9;
@@ -214,7 +220,11 @@ impl Plates {
         let valley = coverage(site.border - PLATE_VALLEY, PLATE_VALLEY) * (0.35 + 0.65 * unit(inner.id, 10));
         let crease = coverage(site.border - PLATE_CREASE, PLATE_CREASE).max(valley * 0.75);
         let lean = -(site.offset * PLATE_LEAN + inner.offset * PLATE_LEAN * PLATE_SPLIT) * vec2(side, 1.0);
-        ((color * wrinkle).mix(self.crease, crease), lean)
+        let merge = (0.55 + 1.3 * noise::value(fanned * PLATE_MERGE_FREQUENCY, seed ^ 0x4F)).clamp(0.12, 1.0);
+        let furrow = 1.0 - FURROW.2 * (-((across - FURROW.0) / FURROW.1).powi(2)).exp();
+        let crown = (site.border / PLATE_CROWN).clamp(0.0, 1.0);
+        let relief = PLATE_SHADOW + (1.0 - PLATE_SHADOW) * crown + PLATE_GLOW * crown.powi(3);
+        ((color * (wrinkle * relief * furrow)).mix(self.crease.mix(color, PLATE_BLEND), crease * merge), lean)
     }
 }
 
@@ -236,6 +246,8 @@ const SHINE_PLACE: f32 = -0.22;
 const SHINE_WIDTH: f32 = 0.12;
 const SHINE_SOFT: f32 = 0.16;
 const TUBE_FALLOFF: f32 = 0.8;
+const FLARE_POWER: i32 = 7;
+const DEW_SHARE: f32 = 0.4;
 const COLLAR_REACH: f32 = 4.5;
 const COLLAR_GLOW: f32 = 0.55;
 const COLLAR_SHADE: f32 = 0.6;
@@ -254,6 +266,8 @@ pub struct Tube {
     shine: f32,
     grain: f32,
     gloss: f32,
+    flare: f32,
+    dew: Option<(f32, f32)>,
 }
 
 pub fn tube(spine: &[(f32, f32, f32)], joints: &[f32], stops: &[(f32, u32)]) -> Tube {
@@ -271,6 +285,8 @@ pub fn tube(spine: &[(f32, f32, f32)], joints: &[f32], stops: &[(f32, u32)]) -> 
         shine: 0.35,
         grain: 0.2,
         gloss: 0.5,
+        flare: 0.0,
+        dew: None,
     }
 }
 
@@ -305,6 +321,16 @@ impl Tube {
         self
     }
 
+    pub fn flare(mut self, amount: f32) -> Self {
+        self.flare = amount;
+        self
+    }
+
+    pub fn dew(mut self, size: f32, from: f32) -> Self {
+        self.dew = Some((size, from));
+        self
+    }
+
     pub fn shine(mut self, amount: f32) -> Self {
         self.shine = amount;
         self
@@ -317,7 +343,7 @@ impl Tube {
         }
         let half = ramp(&self.half, point.y);
         let across = (point.x - ramp(&self.middle, point.y)) / half;
-        if across.abs() > 1.0 + self.waist {
+        if across.abs() > 1.0 + self.waist.abs() + self.flare {
             return None;
         }
         let along = point.y + half * JOINT_ARC * across * across;
@@ -325,7 +351,7 @@ impl Tube {
         let from = if next == 0 { top } else { self.joints[next - 1] };
         let to = self.joints.get(next).copied().unwrap_or(bottom);
         let share = (along - from) / (to - from).max(1.0);
-        let swell = 1.0 - self.waist * (2.0 * share - 1.0).powi(6);
+        let swell = 1.0 - self.waist * (2.0 * share - 1.0).powi(6) + self.flare * share.powi(FLARE_POWER);
         let across = across / swell;
         if across.abs() >= 1.0 {
             return None;
@@ -336,12 +362,14 @@ impl Tube {
         let tilt = JOINT_LEAN * ((-(to - along) / JOINT_LIP).exp() - (-(along - from) / JOINT_LIP).exp());
         let collar = 1.0 + COLLAR_GLOW * (-(to - along) / COLLAR_REACH).exp() - COLLAR_SHADE * (-(along - from) / COLLAR_REACH).exp();
         let bumps = noise::drift(point * RELIEF_FREQUENCY, 3, seed ^ 0x48) * 0.25;
-        Some(Surface {
+        let surface = Surface {
             height: BODY_BASE + half * facing,
             normal: lift(vec2(across * 0.9, tilt) + bumps),
             albedo: color * ((1.0 - TUBE_FALLOFF * across.abs().powi(5)) * collar),
             gloss: self.gloss,
-        })
+        };
+        let Some((size, _)) = self.dew.filter(|dew| across.abs() > dew.1) else { return Some(surface) };
+        Some(surface.beaded(point, (size, DEW_SHARE), seed))
     }
 
     fn paint(&self, point: Vec2, (across, share, near): (f32, f32, f32), (index, half): (u32, f32), seed: u32) -> Color {

@@ -171,7 +171,7 @@ pub fn owlfly() -> Insect {
                 blob(&[(200.0, -14.0), (244.0, -34.0), (320.0, -46.0), (330.0, -32.0), (280.0, -22.0), (252.0, 0.0), (256.0, 34.0), (226.0, 22.0), (206.0, 10.0)]),
         ]
     };
-    let fore = skin(0xa8986c, 0xb8a468)
+    let fore = skin(0x9c8c60, 0xe8d88c)
         .pigment(vec![
             layer(0xa88c2c, vec![spot(180.0, 30.0, 50.0, 40.0)]).soft(40.0).opacity(0.6),
             layer(YELLOW, vec![
@@ -180,9 +180,10 @@ pub fn owlfly() -> Insect {
             layer(INK, blots()).soft(1.5).ragged(1.5),
             layer(0xb4a88c, vec![spot(345.0, 0.0, 26.0, 40.0)]).soft(18.0),
         ])
-        .vein_pigment(vec![layer(0xf0e068, vec![spot(60.0, 0.0, 90.0, 60.0)]).soft(30.0), layer(0x5c5444, vec![spot(350.0, 10.0, 70.0, 70.0)]).soft(40.0), layer(0x2c2414, blots()).soft(1.5)])
-        .cross(0.62, 0.42)
+        .vein_pigment(vec![layer(0xf0e068, vec![spot(60.0, 0.0, 90.0, 60.0)]).soft(30.0), layer(0x6c6450, vec![spot(360.0, 10.0, 60.0, 70.0)]).soft(40.0)])
+        .cross(0.85, 0.5)
         .snap(0.0)
+        .emboss(0.12)
         .texture(0.05, 0.08, 0.08);
     let hind = skin(0x14100c, 0x2c2620)
         .pigment(vec![layer(YELLOW, vec![
@@ -197,10 +198,11 @@ pub fn owlfly() -> Insect {
         ])
         .cross(0.5, 0.36)
         .snap(0.0)
+        .emboss(0.12)
         .texture(0.06, 0.08, 0.08);
     let wings = vec![
-        wing(plans::OWLFLY_HIND, lacewing(13.0, 1.0, 8), (11.0, 7.5), hind),
-        wing(plans::OWLFLY_FORE, lacewing(17.0, 1.0, 8), (13.0, 8.5), fore),
+        wing(plans::OWLFLY_HIND, lacewing(13.0, 1.0, 8), (8.5, 6.5), hind),
+        wing(plans::OWLFLY_FORE, lacewing(17.0, 1.0, 8), (9.0, 7.0), fore),
     ];
     let body = Body::new(535.0)
         .add(

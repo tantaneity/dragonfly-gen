@@ -8,6 +8,7 @@ mod tones;
 mod veins;
 
 use crate::anatomy::{Insect, Part, Shell, Tones, dome, limb, patch};
+use crate::pattern::{layer, spot, stroke};
 use crate::tone::Tone;
 use crate::venation::{Cells, Venation};
 use crate::wing::{Plan, Skin, WingDesign};
@@ -137,10 +138,22 @@ impl Body {
 
     fn knobs(self, knobs: &[(f32, f32, f32)], hex: u32) -> Self {
         let middle = self.middle;
-        knobs.iter().fold(self, |body, &(y, radius_x, radius_y)| body.add(dome(middle, y, radius_x, radius_y, 0.0, hex)))
+        knobs.iter().fold(self, |body, &(y, radius_x, radius_y)| {
+            let groove = |side: f32| stroke(&[(middle + side * radius_x * 0.2, y + radius_y * 0.9, 0.9), (middle + side * radius_x * 0.75, y - radius_y * 0.2, 0.4)]);
+            let shell = dome(middle, y, radius_x, radius_y, 0.0, hex).rough(KNOB_GRAIN, KNOB_RELIEF).gloss(KNOB_GLOSS);
+            body.add(shell.layers(vec![
+                layer(KNOB_LIGHT, vec![spot(middle, y - radius_y * 0.25, radius_x * 0.3, radius_y * 0.4)]).soft(radius_x * 0.35).ragged(1.0).opacity(0.4),
+                layer(KNOB_SHADE, vec![groove(-1.0), groove(1.0)]).soft(1.6).ragged(0.8).opacity(0.75),
+            ]))
+        })
     }
 }
 
+const KNOB_GRAIN: f32 = 0.5;
+const KNOB_RELIEF: f32 = 0.5;
+const KNOB_GLOSS: f32 = 1.1;
+const KNOB_LIGHT: u32 = 0xfff0d8;
+const KNOB_SHADE: u32 = 0x100806;
 const NAPE_PLATE: f32 = 6.5;
 const EYE_GRAIN: f32 = 0.12;
 const EYE_RELIEF: f32 = 0.03;

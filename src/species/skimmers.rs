@@ -27,8 +27,12 @@ impl Blades {
 
 pub fn dewy_darter() -> Insect {
     let dewy = |depth: f32| {
-        skin(0xb8ac94, 0x3a2c18)
-            .pigment(vec![layer(0xb88420, vec![blob(&[(-40.0, -20.0), (60.0, -18.0), (105.0, 5.0), (100.0, 60.0), (80.0, depth), (-40.0, depth)])]).soft(16.0).ragged(5.0)])
+        skin(0xb8b2a8, 0x3a2c18)
+            .pigment(vec![
+                layer(0xa8a058, vec![spot(170.0, depth * 0.4, 110.0, 22.0)]).soft(26.0).ragged(12.0).wander(16.0).opacity(0.55),
+                layer(0xc08a20, vec![blob(&[(-40.0, -16.0), (40.0, -14.0), (72.0, 5.0), (64.0, 40.0), (50.0, depth * 0.8), (-40.0, depth)])]).soft(30.0).ragged(12.0).wander(10.0),
+                layer(0xb07818, vec![spot(196.0, -18.0, 26.0, 5.0)]).soft(8.0).ragged(5.0),
+            ])
             .cross(0.2, 0.3)
             .texture(0.1, 0.15, 0.2)
             .dew(6.2)
@@ -77,16 +81,16 @@ pub fn dewy_darter() -> Insect {
 }
 
 pub fn flame() -> Insect {
-    let fore = skin(0xd6cdc6, 0x7a4a34)
+    let fore = skin(0xdcd2ca, 0x7c3c28)
         .pigment(vec![
-            layer(0xe08a5c, vec![blob(&[(-40.0, -40.0), (120.0, -40.0), (175.0, -10.0), (130.0, 25.0), (90.0, 70.0), (-40.0, 60.0)])]).soft(34.0).ragged(6.0),
+            layer(0xff4412, vec![blob(&[(-40.0, -40.0), (120.0, -40.0), (175.0, -10.0), (130.0, 25.0), (90.0, 70.0), (-40.0, 60.0)])]).soft(44.0).ragged(8.0).wander(14.0).opacity(0.55),
             layer(0xd89a24, vec![blob(&[(-40.0, -40.0), (170.0, -44.0), (170.0, -20.0), (60.0, -12.0), (-40.0, 4.0)])]).soft(5.0),
         ])
-        .vein_pigment(vec![layer(0xc83410, vec![blob(&[(-40.0, -60.0), (310.0, -60.0), (250.0, 0.0), (190.0, 50.0), (110.0, 90.0), (-40.0, 90.0)])]).soft(30.0)])
+        .vein_pigment(vec![layer(0xb81404, vec![blob(&[(-40.0, -60.0), (310.0, -60.0), (250.0, 0.0), (190.0, 50.0), (110.0, 90.0), (-40.0, 90.0)])]).soft(30.0)])
         .stigma(0.79, 0.9, 7.0, 0xe0b020)
-        .cross(0.85, 0.42);
+        .cross(0.95, 0.55);
     let hind = fore.clone().pigment(vec![
-        layer(0xdc7850, vec![blob(&[(-40.0, -30.0), (130.0, -30.0), (190.0, 0.0), (140.0, 60.0), (90.0, 110.0), (-40.0, 120.0)])]).soft(36.0).ragged(6.0),
+        layer(0xff4412, vec![blob(&[(-40.0, -30.0), (130.0, -30.0), (190.0, 0.0), (140.0, 60.0), (90.0, 110.0), (-40.0, 120.0)])]).soft(48.0).ragged(8.0).wander(14.0).opacity(0.55),
         layer(0xd89a24, vec![blob(&[(-40.0, -30.0), (135.0, -30.0), (140.0, -13.0), (-40.0, 2.0)])]).soft(5.0),
     ]);
     let blades = Blades {
@@ -106,6 +110,7 @@ pub fn flame() -> Insect {
                 &[(438.0, 0xd8800c), (500.0, 0xe0600a), (620.0, 0xd84808), (897.0, 0xc83406)],
             )
             .ring(0x5a1604, 0.9)
+            .waist(-0.12)
             .segment(vec![
                 layer(0xf09018, vec![blob(&[(-18.0, 8.0), (-8.0, 4.0), (0.0, 22.0), (8.0, 4.0), (18.0, 8.0), (13.0, 52.0), (0.0, 58.0), (-13.0, 52.0)])]).soft(7.0).ragged(4.0),
                 layer(0xb02c04, vec![stroke(&[(-22.0, 6.0, 1.5), (-14.0, 50.0, 0.5)]), stroke(&[(22.0, 6.0, 1.5), (14.0, 50.0, 0.5)])]).soft(3.0).ragged(2.0),
@@ -200,36 +205,36 @@ pub fn opal() -> Insect {
 }
 
 pub fn violet_flutterer() -> Insect {
-    let fore = skin(0x3458c4, 0x080a24)
+    let fore = skin(0x1c40c8, 0x060818)
         .pigment(vec![
-            layer(0x5c3ca8, vec![blob(&[(90.0, 45.0), (170.0, 40.0), (255.0, 30.0), (255.0, 90.0), (90.0, 90.0)])]).soft(18.0),
+            layer(0x4030b0, vec![blob(&[(90.0, 45.0), (170.0, 40.0), (255.0, 30.0), (255.0, 90.0), (90.0, 90.0)])]).soft(18.0),
             layer(0x64b8b4, vec![blob(&[(-40.0, -40.0), (60.0, -40.0), (60.0, -12.0), (30.0, 10.0), (-40.0, 20.0)])]).soft(14.0),
             layer(0xc4ac84, vec![blob(&[(252.0, -60.0), (258.0, 0.0), (250.0, 30.0), (258.0, 90.0), (460.0, 90.0), (460.0, -60.0)])]).ragged(3.0),
             layer(0x9c9890, vec![blob(&[(252.0, -60.0), (258.0, -8.0), (380.0, -16.0), (380.0, -60.0)])]).soft(8.0).opacity(0.7),
             layer(0x24284e, vec![blob(&[(376.0, -60.0), (374.0, 0.0), (384.0, 28.0), (400.0, 60.0), (470.0, 60.0), (470.0, -60.0)])]).ragged(3.0),
         ])
         .cross(0.7, 0.42)
-        .texture(0.14, 0.35, 0.3)
-        .dusk(0.6);
-    let hind = skin(0x6c5cd0, 0x0a0820)
+        .texture(0.22, 0.45, 0.6)
+        .dusk(0.8);
+    let hind = skin(0x5038d0, 0x060614)
         .pigment(vec![
-            layer(0x4870d4, vec![spot(150.0, 40.0, 60.0, 60.0), spot(230.0, -22.0, 90.0, 14.0)]).soft(34.0).wander(12.0),
-            layer(0xc070dc, vec![spot(50.0, 85.0, 42.0, 34.0), spot(110.0, 105.0, 24.0, 40.0)]).soft(22.0).wander(12.0),
+            layer(0x2850d8, vec![spot(150.0, 40.0, 60.0, 60.0), spot(230.0, -22.0, 90.0, 14.0)]).soft(34.0).wander(12.0),
+            layer(0xb850e0, vec![spot(50.0, 85.0, 42.0, 34.0), spot(110.0, 105.0, 24.0, 40.0)]).soft(22.0).wander(12.0),
             layer(0x6058b0, vec![spot(60.0, 150.0, 90.0, 18.0)]).soft(14.0),
             layer(0x50b4c0, vec![blob(&[(-40.0, -30.0), (110.0, -26.0), (60.0, 10.0), (40.0, 45.0), (-40.0, 70.0)])]).soft(14.0).wander(8.0),
             layer(0xa8cc90, vec![blob(&[(-40.0, -30.0), (40.0, -20.0), (36.0, -4.0), (-40.0, 14.0)])]).soft(8.0),
             layer(0xb8a4b4, vec![blob(&[(330.0, 60.0), (400.0, 10.0), (420.0, -40.0), (440.0, 60.0)])]).soft(14.0),
         ])
         .cross(0.75, 0.45)
-        .texture(0.2, 0.4, 0.3)
-        .dusk(0.6);
+        .texture(0.25, 0.5, 0.6)
+        .dusk(0.8);
     let blades = Blades {
         fore: plans::VIOLET_FLUTTERER_FORE,
         hind: plans::VIOLET_FLUTTERER_HIND,
         nodus: (0.55, 0.42),
         stigma: ((0.82, 0.9), (0.84, 0.9)),
         depth: 24.0,
-        weight: 1.7,
+        weight: 2.3,
         cells: (9.0, 5.0),
     };
     let body = Body::new(541.0)
@@ -250,8 +255,8 @@ pub fn violet_flutterer() -> Insect {
         )
         .add(mirrored(541.0, &[(0.0, 298.0), (22.0, 300.0), (30.0, 318.0), (28.0, 340.0), (0.0, 344.0)], 14.0, 0x2c3c44).hair(5.0, 0x5a4a38).rough(0.7, 0.6))
         .add(dome(541.0, 288.0, 31.0, 22.0, 0.0, 0x0c1414).rough(0.8, 0.8))
-        .eyes(Eye { apart: 20.0, y: 274.0, radius: (21.0, 16.0), turn: 34.0, hex: 0x6c1620 }, |x, side, eye| {
-            eye.layers(vec![layer(0xc07880, vec![spot(x - side * 3.0, 267.0, 8.0, 3.5).turned(side * 30.0)]).soft(4.0)])
+        .eyes(Eye { apart: 20.0, y: 274.0, radius: (21.0, 16.0), turn: 34.0, hex: 0x30080c }, |x, side, eye| {
+            eye.layers(vec![layer(0x704048, vec![spot(x - side * 3.0, 267.0, 8.0, 3.5).turned(side * 30.0)]).soft(4.0)])
         })
         .nape(287.0, 24.0, 18.0, 0x040606, &[0x1c2828, 0x0c1012, 0x3c4c4c])
         .knobs(&[(263.0, 11.0, 7.0)], 0x281c1c);
@@ -259,20 +264,28 @@ pub fn violet_flutterer() -> Insect {
 }
 
 pub fn widow() -> Insect {
+    let sheen = |depth: f32| {
+        let arc = |start: f32| stroke(&[(start + 30.0, -6.0, 2.0), (start + 6.0, 20.0 * depth, 5.0), (start - 14.0, 56.0 * depth, 5.0), (start - 24.0, 90.0 * depth, 2.0)]);
+        [186.0, 206.0, 229.0, 254.0, 282.0].map(arc).to_vec()
+    };
     let pale = || skin(0xb4c89c, 0x26301c).cross(0.8, 0.42);
     let fore = pale()
         .pigment(vec![
             layer(0xc0d4c4, vec![blob(&[(170.0, -60.0), (420.0, -60.0), (420.0, -34.0), (250.0, 6.0), (175.0, -8.0)])]).soft(12.0),
             layer(0xb8a838, vec![blob(&[(-40.0, -40.0), (165.0, -44.0), (165.0, -10.0), (60.0, 4.0), (-40.0, 16.0)])]).soft(8.0),
-            layer(0x2e200c, vec![blob(&[(20.0, -20.0), (164.0, -40.0), (170.0, -22.0), (148.0, -2.0), (128.0, 14.0), (118.0, 8.0), (108.0, -8.0)])]).soft(4.0).ragged(2.0),
+            layer(0x2e200c, vec![blob(&[(20.0, -20.0), (164.0, -40.0), (170.0, -22.0), (148.0, -2.0), (128.0, 14.0), (118.0, 8.0), (108.0, -8.0)])]).soft(7.0).ragged(2.0),
+            layer(0xd4e4f0, sheen(0.6)).soft(4.0).ragged(2.0).opacity(0.85),
         ])
+        .snap(0.0)
         .stigma(0.76, 0.88, 7.5, 0x0c0a08);
     let hind = pale()
         .pigment(vec![
             layer(0xb8ccac, vec![blob(&[(150.0, -40.0), (420.0, -50.0), (420.0, -20.0), (250.0, 14.0), (160.0, 10.0)])]).soft(14.0),
             layer(0x9cac48, vec![blob(&[(-40.0, -30.0), (150.0, -30.0), (155.0, 10.0), (120.0, 110.0), (-40.0, 130.0)])]).soft(12.0),
-            layer(0x2c200a, vec![blob(&[(20.0, -10.0), (150.0, -28.0), (156.0, -8.0), (140.0, 26.0), (118.0, 66.0), (118.0, 20.0), (80.0, -2.0)])]).soft(5.0).ragged(2.5),
+            layer(0x2c200a, vec![blob(&[(20.0, -10.0), (150.0, -28.0), (156.0, -8.0), (140.0, 26.0), (118.0, 66.0), (118.0, 20.0), (80.0, -2.0)])]).soft(9.0).ragged(2.5),
+            layer(0xd4e4f0, sheen(1.0)).soft(4.0).ragged(2.0).opacity(0.85),
         ])
+        .snap(0.0)
         .stigma(0.76, 0.88, 7.5, 0x0c0a08);
     let blades = Blades {
         fore: plans::WIDOW_SKIMMER_FORE,
@@ -561,7 +574,7 @@ pub fn ruby_parasol() -> Insect {
     let fore = dark()
         .pigment(vec![
             layer(0x780818, vec![spot(100.0, 40.0, 70.0, 26.0)]).soft(26.0),
-            layer(0x340c44, vec![spot(240.0, 0.0, 40.0, 40.0)]).soft(24.0),
+            layer(0x44082c, vec![spot(240.0, 0.0, 40.0, 40.0)]).soft(34.0).opacity(0.6),
             tip(0x3c7888, 262.0, 14.0),
             blue(262.0),
             layer(0xa87040, vec![stroke(&[(290.0, -30.0, 1.0), (290.0, 20.0, 1.4), (270.0, 60.0, 1.0)])]).soft(2.0),
@@ -573,7 +586,7 @@ pub fn ruby_parasol() -> Insect {
     let hind = dark()
         .pigment(vec![
             layer(0x780c1c, vec![spot(80.0, 40.0, 60.0, 34.0)]).soft(26.0),
-            layer(0x380838, vec![spot(200.0, 40.0, 60.0, 44.0)]).soft(30.0),
+            layer(0x480828, vec![spot(200.0, 40.0, 60.0, 44.0)]).soft(40.0).opacity(0.6),
             tip(0x347c70, 250.0, 60.0),
             blue(244.0),
             layer(0xa06838, vec![stroke(&[(288.0, -30.0, 1.0), (286.0, 20.0, 1.4), (262.0, 54.0, 1.0)])]).soft(2.0),

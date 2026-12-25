@@ -18,10 +18,6 @@ pub fn random(cell: IVec2, seed: u32) -> f32 {
     hash(cell, seed) as f32 / u32::MAX as f32
 }
 
-pub fn random_offset(index: i32, seed: u32) -> Vec2 {
-    vec2(random(ivec2(index, 0), seed), random(ivec2(index, 1), seed)) * 2.0 - 1.0
-}
-
 pub fn value(point: Vec2, seed: u32) -> f32 {
     let cell = point.floor();
     let fraction = point - cell;

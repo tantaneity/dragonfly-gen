@@ -7,14 +7,14 @@ mod skimmers;
 mod tones;
 mod veins;
 
-use crate::anatomy::{Insect, Part, Shell, dome, limb};
-use crate::color::Color;
+use crate::anatomy::{Insect, Part, Shell, Tones, dome, limb, patch};
 use crate::tone::Tone;
 use crate::venation::{Cells, Venation};
 use crate::wing::{Plan, Skin, WingDesign};
+use glam::{Vec2, vec2};
 
 pub fn all() -> Vec<Insect> {
-    ungraded().into_iter().zip(tones::TONES).map(|(insect, tone)| Insect { tone, ..insect }).collect()
+    ungraded().into_iter().zip(tones::TONES).map(|(insect, [wings, body])| Insect { tones: Tones { wings, body }, ..insect }).collect()
 }
 
 pub fn ungraded() -> Vec<Insect> {
@@ -47,34 +47,35 @@ pub fn ungraded() -> Vec<Insect> {
 
 fn insect(name: &'static str, under: Body, wings: Vec<WingDesign>, over: Body) -> Insect {
     let mut over = over.parts;
-    let thorax = (0..over.len()).filter(|&index| over[index].plate_colors().is_some()).max_by_key(|&index| over[index].plate_colors().map_or(0, <[_]>::len));
-    if let Some(index) = thorax {
-        let hinges = hinges(&wings, over[index].plate_colors().unwrap_or_default());
-        over.splice(index + 1..index + 1, hinges);
+    let plated = over.iter().enumerate().filter_map(|(index, part)| part.plated().map(|shell| (index, shell)));
+    if let Some((index, thorax)) = plated.max_by_key(|(_, shell)| shell.plate_count()) {
+        let hinges = hinges(&wings, thorax);
+        over.splice(index..index, hinges);
     }
-    Insect { name, under: under.parts, wings, over, tone: Tone::NEUTRAL }
+    Insect { name, under: under.parts, wings, over, tones: UNGRADED }
 }
 
-fn hinges(wings: &[WingDesign], colors: &[Color]) -> Vec<Part> {
-    let sides = wings.iter().flat_map(|design| [(&design.plan, design.plan.left, -1.0), (&design.plan, design.plan.right, 1.0)]);
+fn hinges(wings: &[WingDesign], thorax: &Shell) -> Vec<Part> {
+    let sides = wings.iter().flat_map(|design| [(&design.plan, -1.0), (&design.plan, 1.0)]);
     sides
-        .flat_map(move |(plan, [x, y, _, degrees], side)| {
-            let (sine, cosine) = degrees.to_radians().sin_cos();
-            let place = move |along: f32, across: f32| (x + side * (along * cosine - across * sine), y + along * sine + across * cosine);
+        .map(|(plan, side)| {
+            let [x, y, _, degrees] = if side < 0.0 { plan.left } else { plan.right };
             let slim = (plan.trail[1].min(HINGE_BREADTH) / HINGE_BREADTH).max(0.4);
-            HINGES.iter().enumerate().map(move |(index, &(from, to, radius))| {
-                let path = [place(-HINGE_INSET, from * slim), place(0.0, (from + to) * 0.5 * slim), place(HINGE_REACH * slim, to * slim)];
-                limb(&path, radius * slim, HINGE_TIP, 0, true).colored(colors[index % colors.len()]).into()
-            })
+            let axis = Vec2::from_angle(degrees.to_radians());
+            let place = |&(along, across): &(f32, f32)| vec2(x, y) + axis.rotate(vec2(along, across) * slim) * vec2(side, 1.0);
+            let corners: Vec<Vec2> = HINGE.iter().map(place).collect();
+            let middle = (plan.left[0] + plan.right[0]) * 0.5;
+            patch(middle, &corners, HINGE_BEVEL * slim, 0).plated_like(thorax, HINGE_PLATE).into()
         })
         .collect()
 }
 
+const UNGRADED: Tones = Tones { wings: Tone::NEUTRAL, body: Tone::NEUTRAL };
 const HINGE_BREADTH: f32 = 30.0;
-const HINGE_INSET: f32 = 22.0;
-const HINGE_REACH: f32 = 17.0;
-const HINGE_TIP: f32 = 1.2;
-const HINGES: [(f32, f32, f32); 4] = [(12.0, 15.0, 3.4), (5.0, 3.0, 4.6), (-3.0, -5.0, 5.0), (-9.0, -12.0, 4.4)];
+const HINGE_BEVEL: f32 = 6.0;
+const HINGE_PLATE: Vec2 = Vec2::new(8.0, 4.6);
+const HINGE: [(f32, f32); 10] =
+    [(-26.0, -10.0), (-6.0, -11.0), (6.0, -11.0), (22.0, -9.0), (12.0, -4.0), (20.0, 0.0), (9.0, 4.0), (11.0, 10.0), (-4.0, 11.0), (-26.0, 10.0)];
 
 fn wing(plan: Plan, veins: Venation, cells: (f32, f32), skin: Skin) -> WingDesign {
     WingDesign { plan, veins, cells: Cells { root: cells.0, margin: cells.1 }, skin }

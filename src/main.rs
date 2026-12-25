@@ -37,10 +37,21 @@ fn main() -> Result<(), Box<dyn Error>> {
     let insects = species::all();
     match command.as_str() {
         "stills" => write_stills(&insects, directory, arguments.get(2)),
-        "ungraded" => write_stills(&species::ungraded(), directory, None),
+        "ungraded" => write_layers(directory),
         "reel" => write_reel(&insects, directory),
         _ => Err(USAGE.into()),
     }
+}
+
+fn write_layers(directory: &Path) -> Result<(), Box<dyn Error>> {
+    let wings: Vec<Insect> = species::ungraded().into_iter().map(|insect| Insect { over: Vec::new(), under: Vec::new(), ..insect }).collect();
+    let bodies: Vec<Insect> = species::ungraded().into_iter().map(|insect| Insect { wings: Vec::new(), ..insect }).collect();
+    for (layer, insects) in [("wings", wings), ("body", bodies)] {
+        let directory = directory.join(layer);
+        fs::create_dir_all(&directory)?;
+        write_stills(&insects, &directory, None)?;
+    }
+    Ok(())
 }
 
 fn write_stills(insects: &[Insect], directory: &Path, only: Option<&String>) -> Result<(), Box<dyn Error>> {

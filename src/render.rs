@@ -1,4 +1,5 @@
-use crate::anatomy::Insect;
+use crate::anatomy::{Insect, Part};
+use crate::tone::Tone;
 use crate::color::Color;
 use crate::noise;
 use crate::surface::Surface;
@@ -11,7 +12,7 @@ const SUBSAMPLES: usize = 3;
 const KEY_LIGHT: Vec3 = Vec3::new(-0.28, -0.42, 0.863);
 const FILL: f32 = 0.42;
 const KEY: f32 = 0.68;
-const GLINT_SHARPNESS: f32 = 38.0;
+const GLINT_SHARPNESS: f32 = 110.0;
 const GLINT: f32 = 0.85;
 const GLINT_COLOR: Color = Color(vec3(0.95, 0.97, 1.0));
 const BODY_WARP: [(f32, f32); 2] = [(0.004, 5.0), (0.03, 0.9)];
@@ -19,6 +20,8 @@ const OCCLUSION_RADII: [f32; 2] = [4.0, 14.0];
 const OCCLUSION_STRENGTH: f32 = 0.035;
 const CLARITY: [(f32, f32); 2] = [(1.0, 0.55), (7.0, 0.3)];
 const CLARITY_FLOOR: f32 = 0.14;
+const BODY_VIVIDNESS: f32 = 0.9;
+const WING_VIVIDNESS: f32 = 0.7;
 const FILM_GRAIN: f32 = 0.05;
 
 pub struct Image {
@@ -55,7 +58,7 @@ impl Shot<'_> {
                             .iter()
                             .map(|shadow| 1.0 / (1.0 + OCCLUSION_STRENGTH * (shadow[index] - surface.height).max(0.0)))
                             .product();
-                        total = total + self.shade(surface, self.body_point(x, y), light);
+                        total = total + self.shade(surface, light);
                     }
                 }
                 total * (1.0 / (SUBSAMPLES * SUBSAMPLES) as f32)
@@ -81,17 +84,25 @@ impl Shot<'_> {
 
     fn trace(&self, wings: &[Wing], point: Vec2) -> Option<Surface> {
         let salt = |index: usize| self.seed.wrapping_mul(97).wrapping_add(index as u32);
-        let over = self.insect.over.iter().enumerate().rev().find_map(|(index, part)| part.sample(point, salt(index)));
-        over.or_else(|| wings.iter().enumerate().rev().find_map(|(index, wing)| wing.sample(point, salt(index + 40))))
-            .or_else(|| self.insect.under.iter().enumerate().rev().find_map(|(index, part)| part.sample(point, salt(index + 50))))
+        let tones = &self.insect.tones;
+        let graded = |tone: &Tone, vividness: f32, surface: Surface| Surface { albedo: tone.grade(surface.albedo, point).vivid(vividness), ..surface };
+        let find = |parts: &[Part], base: usize| {
+            let hit = parts.iter().enumerate().rev().find_map(|(index, part)| part.sample(point, salt(base + index)));
+            hit.map(|surface| graded(&tones.body, BODY_VIVIDNESS, surface))
+        };
+        let wing = || {
+            let hit = wings.iter().enumerate().rev().find_map(|(index, wing)| wing.sample(point, salt(index + 40)));
+            hit.map(|surface| graded(&tones.wings, WING_VIVIDNESS, surface))
+        };
+        find(&self.insect.over, 0).or_else(wing).or_else(|| find(&self.insect.under, 50))
     }
 
-    fn shade(&self, surface: &Surface, point: Vec2, light: f32) -> Color {
+    fn shade(&self, surface: &Surface, light: f32) -> Color {
         let diffuse = FILL + KEY * surface.normal.dot(KEY_LIGHT).max(0.0);
         let halfway = (KEY_LIGHT + Vec3::Z).normalize();
         let glint = surface.normal.dot(halfway).max(0.0).powf(GLINT_SHARPNESS) * GLINT * surface.gloss;
         let sheen = surface.albedo.mix(GLINT_COLOR, 0.35) * glint;
-        self.insect.tone.grade((surface.albedo * diffuse + sheen) * light, point)
+        (surface.albedo * diffuse + sheen) * light
     }
 
     fn develop(&self, pixels: Vec<Color>) -> Image {

@@ -21,8 +21,10 @@ impl Color {
         Color(self.0.lerp(other.0, amount.clamp(0.0, 1.0)))
     }
 
-    pub fn tint(self, other: Color) -> Self {
-        Color(self.0 * other.0)
+    pub fn vivid(self, amount: f32) -> Self {
+        let (low, high) = (self.0.min_element(), self.0.max_element());
+        let saturation = (high - low) / high.max(f32::EPSILON);
+        Color(self.0 - low * saturation * amount)
     }
 
     pub fn luminance(self) -> f32 {

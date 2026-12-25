@@ -76,8 +76,9 @@ pub fn banded() -> Insect {
 pub fn blue() -> Insect {
     let patch = |from: f32, to: f32| {
         skin(0xc0ced8, 0x10182c)
+            .snap(0.0)
             .pigment(vec![
-                layer(0x1420a0, vec![blob(&[(from + 90.0, -70.0), (to - 30.0, -70.0), (to - 4.0, -26.0), (to + 6.0, 10.0), (to - 18.0, 50.0), (to - 70.0, 96.0), (from + 60.0, 120.0), (from + 10.0, 66.0), (from - 12.0, 26.0), (from + 20.0, -2.0)])]).soft(3.5).ragged(5.0),
+                layer(0x1420a0, vec![blob(&[(from + 90.0, -70.0), (to - 30.0, -70.0), (to - 4.0, -26.0), (to + 6.0, 10.0), (to - 18.0, 50.0), (to - 70.0, 96.0), (from + 60.0, 120.0), (from + 10.0, 66.0), (from - 12.0, 26.0), (from + 20.0, -2.0)])]).soft(9.0).ragged(3.0),
                 layer(0x1c44b8, vec![blob(&[(from, 40.0), (from + 100.0, 60.0), (to - 60.0, 66.0), (to - 60.0, 130.0), (from, 130.0)])]).soft(18.0).opacity(0.75),
                 layer(0x0c1470, vec![spot(from + 90.0, 0.0, 60.0, 14.0)]).soft(14.0).opacity(0.7),
             ])
@@ -87,7 +88,7 @@ pub fn blue() -> Insect {
             .dusk(0.6)
     };
     let trim = |skin: Skin, from: f32, to: f32| {
-        let white = layer(0xb8c8d4, vec![blob(&[(from - 200.0, -60.0), (from + 60.0, -60.0), (from + 60.0, -20.0), (from + 14.0, -2.0), (from - 10.0, 24.0), (from + 10.0, 80.0), (from - 200.0, 80.0)]), blob(&[(to + 4.0, -70.0), (to + 6.0, 20.0), (to - 24.0, 80.0), (to + 120.0, 80.0), (to + 120.0, -70.0)])]).soft(3.5).ragged(5.0).opacity(0.0);
+        let white = layer(0xb8c8d4, vec![blob(&[(from - 200.0, -60.0), (from + 60.0, -60.0), (from + 60.0, -20.0), (from + 14.0, -2.0), (from - 10.0, 24.0), (from + 10.0, 80.0), (from - 200.0, 80.0)]), blob(&[(to + 4.0, -70.0), (to + 6.0, 20.0), (to - 24.0, 80.0), (to + 120.0, 80.0), (to + 120.0, -70.0)])]).soft(9.0).ragged(3.0).opacity(0.0);
         let mut layers = skin.pigment.clone();
         layers.push(white);
         skin.pigment(layers)
@@ -133,18 +134,18 @@ pub fn blue() -> Insect {
 
 pub fn emerald() -> Insect {
     let green = |reach: f32, belly: f32| {
-        skin(0x1c7c4c, 0x020c06)
+        skin(0x1c9054, 0x010a05)
             .pigment(vec![
-                layer(0x34a868, vec![spot(130.0, 10.0, 100.0, 30.0)]).soft(34.0).wander(12.0),
+                layer(0x38c070, vec![spot(130.0, 10.0, 100.0, 30.0)]).soft(34.0).wander(12.0),
                 layer(0x28583c, vec![spot(reach * 0.6, belly * 0.5, 90.0, 24.0)]).soft(30.0).opacity(0.5),
                 layer(0x445c74, vec![stroke(&[(100.0, belly + 14.0, 8.0), (reach * 0.55, belly + 10.0, 12.0), (reach - 40.0, 40.0, 14.0), (reach, -10.0, 16.0), (reach - 40.0, -46.0, 9.0)])]).soft(16.0).ragged(5.0),
                 layer(0x5c5420, vec![blob(&[(-40.0, -40.0), (70.0, -40.0), (70.0, -10.0), (20.0, 6.0), (-40.0, 20.0)])]).soft(12.0).opacity(0.75),
             ])
             .cross(0.62, 0.42)
-            .texture(0.36, 0.42, 0.35)
-            .dusk(0.65)
+            .texture(0.3, 0.55, 0.3)
+            .dusk(0.8)
     };
-    let wings = fans(plans::EMERALD_DEMOISELLE_FORE, plans::EMERALD_DEMOISELLE_HIND, 13, 2.6, (6.0, 4.6), (green(440.0, 86.0), green(476.0, 108.0)));
+    let wings = fans(plans::EMERALD_DEMOISELLE_FORE, plans::EMERALD_DEMOISELLE_HIND, 12, 2.3, (6.0, 4.6), (green(440.0, 86.0), green(476.0, 108.0)));
     let body = Body::new(548.0)
         .add(
             tube(
@@ -171,22 +172,22 @@ pub fn emerald() -> Insect {
 }
 
 pub fn cyan_jewelwing() -> Insect {
-    let fore = skin(0x0c141c, 0x1c4048)
+    let fore = skin(0x04060a, 0x102c3c)
         .pigment(vec![
             layer(0x4c7424, vec![blob(&[(-40.0, -10.0), (70.0, -4.0), (90.0, 8.0), (70.0, 40.0), (-40.0, 30.0)])]).soft(20.0),
             layer(0x141c70, vec![spot(310.0, -16.0, 50.0, 16.0)]).soft(18.0),
             layer(0x1c5890, vec![stroke(&[(-20.0, -10.0, 4.0), (80.0, -26.0, 5.0), (210.0, -34.0, 5.0), (340.0, -42.0, 4.0)])]).soft(4.0).opacity(0.8),
         ])
-        .vein_pigment(vec![layer(0x2c7434, vec![spot(70.0, 14.0, 60.0, 30.0)]).soft(24.0), layer(0x142040, vec![spot(270.0, 20.0, 120.0, 60.0)]).soft(40.0)])
+        .vein_pigment(vec![layer(0x2c7434, vec![spot(70.0, 14.0, 60.0, 30.0)]).soft(24.0), layer(0x0c1c60, vec![spot(270.0, 20.0, 120.0, 60.0)]).soft(40.0)])
         .cross(0.75, 0.45)
         .texture(0.35, 0.3, 0.4);
-    let hind = skin(0x0c1420, 0x204448)
+    let hind = skin(0x04060a, 0x10283c)
         .pigment(vec![
             layer(0x3c6820, vec![spot(40.0, 12.0, 50.0, 14.0)]).soft(14.0),
             layer(0x2468c8, vec![stroke(&[(-20.0, -4.0, 6.0), (100.0, -4.0, 5.5), (220.0, -8.0, 3.0)])]).soft(3.0),
             layer(0x141c5c, vec![spot(260.0, 10.0, 90.0, 20.0)]).soft(20.0),
         ])
-        .vein_pigment(vec![layer(0x141c3c, vec![spot(250.0, 20.0, 120.0, 60.0)]).soft(40.0)])
+        .vein_pigment(vec![layer(0x0c1850, vec![spot(250.0, 20.0, 120.0, 60.0)]).soft(40.0)])
         .cross(0.75, 0.45)
         .texture(0.35, 0.3, 0.4);
     let wings = fans(plans::CYAN_JEWELWING_FORE, plans::CYAN_JEWELWING_HIND, 11, 1.4, (7.0, 5.4), (fore, hind));

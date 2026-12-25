@@ -7,13 +7,14 @@ use crate::wing::skin;
 
 pub fn rose() -> Insect {
     let glass = || {
-        skin(0x745c64, 0xe09cb0)
+        skin(0x5c4c50, 0xb88090)
             .pigment(vec![
                 layer(0x7c7060, vec![spot(170.0, 20.0, 60.0, 20.0)]).soft(30.0).opacity(0.6),
                 layer(0xb0808c, vec![blob(&[(-40.0, -10.0), (60.0, -14.0), (80.0, 10.0), (50.0, 20.0), (-40.0, 20.0)])]).soft(20.0),
             ])
-            .cross(0.62, 0.4)
-            .texture(0.12, 0.0, 0.2)
+            .cross(0.4, 0.4)
+            .texture(0.2, 0.0, 0.3)
+            .vein_pigment(vec![layer(0xe88ca4, vec![stroke(&[(-20.0, 0.0, 5.0), (150.0, -4.0, 5.0), (360.0, -28.0, 9.0)])]).soft(6.0)])
     };
     let frame = |nodus, stigma| Frame { nodus, stigma, depth: 13.0, weight: 1.2 };
     let wings = vec![
@@ -71,7 +72,7 @@ pub fn rose() -> Insect {
 }
 
 pub fn green_spreadwing() -> Insect {
-    let smoke = || skin(0x0c0a0b, 0x2c282a).cross(0.5, 0.4).texture(0.2, 0.0, 0.3);
+    let smoke = || skin(0x060505, 0x1a1718).cross(0.14, 0.4).texture(0.2, 0.0, 0.3);
     let frame = |nodus| Frame { nodus, stigma: (0.82, 0.9), depth: 13.0, weight: 1.0 };
     let wings = vec![
         wing(plans::GREEN_SPREADWING_HIND, damselfly(frame(0.33)), (13.0, 8.0), smoke()),

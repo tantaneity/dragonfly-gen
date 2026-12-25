@@ -19,8 +19,8 @@ pub fn rainbow_clubtail() -> Insect {
     };
     let frame = |nodus, stigma| Frame { nodus, stigma, depth: 21.0, weight: 1.7 };
     let wings = vec![
-        wing(plans::RAINBOW_CLUBTAIL_HIND, dragonfly_hind(frame(0.38, (0.73, 0.96))), (17.0, 11.0), sky(110.0).stigma(0.73, 0.96, 12.0, 0x6c0c14)),
-        wing(plans::RAINBOW_CLUBTAIL_FORE, dragonfly_fore(frame(0.5, (0.75, 0.95))), (17.0, 11.0), sky(60.0).stigma(0.75, 0.95, 11.0, 0x5c0c14)),
+        wing(plans::RAINBOW_CLUBTAIL_HIND, dragonfly_hind(frame(0.38, (0.73, 0.96))), (10.5, 7.0), sky(110.0).stigma(0.73, 0.96, 12.0, 0x6c0c14)),
+        wing(plans::RAINBOW_CLUBTAIL_FORE, dragonfly_fore(frame(0.5, (0.75, 0.95))), (10.5, 7.0), sky(60.0).stigma(0.75, 0.95, 11.0, 0x5c0c14)),
     ];
     let body = Body::new(540.0)
         .add(
@@ -29,7 +29,7 @@ pub fn rainbow_clubtail() -> Insect {
                 &[478.0, 500.0, 525.0, 576.0, 620.0, 670.0, 714.0, 758.0, 790.0, 812.0, 838.0, 855.0, 872.0],
                 &[(440.0, 0xe0e414), (478.0, 0xc8e020), (500.0, 0x88d868), (520.0, 0xb8e438), (540.0, 0xe4e010), (664.0, 0xe4dc10), (674.0, 0xd81410), (800.0, 0xd41410), (870.0, 0x9c1818), (876.0, 0xd8c878), (891.0, 0xd0b860)],
             )
-            .ring(0x0a0404, 4.2)
+            .ring(0x0a0404, 7.0)
             .ridge(0x0c0808, 1.6)
             .segment(vec![layer(0x0a0606, vec![stroke(&[(-1.0, 58.0, 9.0), (1.0, 60.0, 9.0)]), stroke(&[(-28.0, 0.0, 3.0), (-28.0, 60.0, 4.0)])]).ragged(1.0)])
             .waist(0.05)
@@ -134,7 +134,7 @@ pub fn green() -> Insect {
     let pearl = |depth: f32, seedling: f32| {
         skin(0xbcaea4, 0x38281c)
             .pigment(vec![
-                layer(0x8c8434, vec![spot(120.0 + seedling, depth * 0.35, 90.0, depth * 0.36), spot(250.0, 8.0, 50.0, 20.0)]).soft(12.0).ragged(13.0).wander(16.0),
+                layer(0x8c8434, vec![spot(120.0 + seedling, depth * 0.35, 90.0, depth * 0.36), spot(250.0, 8.0, 50.0, 20.0)]).soft(12.0).ragged(16.0).wander(16.0).opacity(0.6),
                 layer(0xd0a8dc, vec![spot(60.0, depth * 0.28, 44.0, 9.0), spot(50.0, depth * 0.8, 36.0, 20.0), spot(150.0, depth * 0.75, 50.0, 12.0)]).soft(10.0).ragged(12.0).wander(10.0).opacity(0.8),
                 layer(0x9c7440, vec![blob(&[(-40.0, -40.0), (330.0, -56.0), (330.0, -36.0), (150.0, -14.0), (-40.0, 4.0)])]).soft(5.0).opacity(0.75),
             ])

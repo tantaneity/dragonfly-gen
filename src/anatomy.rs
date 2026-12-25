@@ -19,6 +19,8 @@ const PLATE_SPLIT_SHADE: f32 = 0.55;
 const PLATE_VALLEY: f32 = 0.2;
 const SILHOUETTE_FREQUENCY: f32 = 0.16;
 const SILHOUETTE: f32 = 3.2;
+const PLATE_FAN: f32 = 0.022;
+const PLATE_STRETCH: Vec2 = Vec2::new(1.7, 0.7);
 const PLATE_VARY: f32 = 0.7;
 const PLATE_CREASE: f32 = 0.07;
 const PLATE_WARP_FREQUENCY: f32 = 0.09;
@@ -66,13 +68,21 @@ pub fn dome(x: f32, y: f32, radius_x: f32, radius_y: f32, degrees: f32, hex: u32
 pub fn mirrored(middle: f32, half: &[(f32, f32)], bevel: f32, hex: u32) -> Shell {
     let right = half.iter().map(|&(x, y)| vec2(middle + x, y));
     let left = half.iter().rev().filter(|point| point.0 > 0.0).map(|&(x, y)| vec2(middle - x, y));
-    let points = closed_curve(&right.chain(left).collect::<Vec<_>>());
+    patch(middle, &right.chain(left).collect::<Vec<_>>(), bevel, hex)
+}
+
+pub fn patch(middle: f32, corners: &[Vec2], bevel: f32, hex: u32) -> Shell {
+    let points = closed_curve(corners);
     let low = points.iter().copied().fold(Vec2::MAX, Vec2::min);
     let high = points.iter().copied().fold(Vec2::MIN, Vec2::max);
     Shell::new(Outline::Polygon { points, bevel }, low, high, middle, bevel, hex)
 }
 
 impl Shell {
+    pub fn plate_count(&self) -> usize {
+        self.plates.as_ref().map_or(0, |plates| plates.palette.len())
+    }
+
     fn new(outline: Outline, low: Vec2, high: Vec2, middle: f32, height: f32, hex: u32) -> Self {
         let color = Color::hex(hex);
         Shell {
@@ -108,6 +118,12 @@ impl Shell {
         self
     }
 
+    pub fn plated_like(mut self, other: &Shell, size: Vec2) -> Self {
+        self.edge = other.edge;
+        self.plates = other.plates.as_ref().map(|plates| Plates { size, crease: plates.crease, palette: plates.palette.clone() });
+        self
+    }
+
     pub fn hair(mut self, length: f32, hex: u32) -> Self {
         self.hair = Some((length, Color::hex(hex)));
         self
@@ -140,7 +156,7 @@ impl Shell {
         let mut color = self.color.mix(self.edge, level.powi(RIM_POWER));
         let mut lean = outward + bumps;
         if let Some(plates) = &self.plates {
-            let (plate_color, plate_lean) = plates.sample(point, self.middle, seed);
+            let (plate_color, plate_lean) = plates.sample(point, vec2(self.middle, (self.low.y + self.high.y) * 0.5), seed);
             color = plate_color.mix(self.edge, level.powi(5));
             lean += plate_lean;
         }
@@ -184,14 +200,16 @@ impl Shell {
 }
 
 impl Plates {
-    fn sample(&self, point: Vec2, middle: f32, seed: u32) -> (Color, Vec2) {
+    fn sample(&self, point: Vec2, Vec2 { x: middle, y: center }: Vec2, seed: u32) -> (Color, Vec2) {
         let warped = point + noise::drift(point * PLATE_WARP_FREQUENCY, 2, seed ^ 0x43) * PLATE_WARP;
         let side = if point.x < middle { -1.0 } else { 1.0 };
-        let site = noise::nearest_site(vec2((warped.x - middle).abs(), warped.y) / self.size, 0.85, seed ^ 0x44);
+        let across = (warped.x - middle).abs();
+        let fanned = vec2(across, center + (warped.y - center) / (1.0 + across * PLATE_FAN));
+        let site = noise::nearest_site(fanned / (self.size * PLATE_STRETCH), 0.85, seed ^ 0x44);
         let pick = (unit(site.id, 7) * self.palette.len() as f32) as usize;
         let tone = 1.0 + PLATE_VARY * (unit(site.id, 8) * 2.0 - 1.0);
         let color = self.palette[pick.min(self.palette.len() - 1)] * tone;
-        let inner = noise::nearest_site(vec2((warped.x - middle).abs(), warped.y) / (self.size * PLATE_SPLIT), 1.0, seed ^ 0x4D);
+        let inner = noise::nearest_site(fanned / (self.size * PLATE_STRETCH * PLATE_SPLIT), 1.0, seed ^ 0x4D);
         let wrinkle = 1.0 - PLATE_SPLIT_SHADE * coverage(inner.border - PLATE_CREASE, PLATE_CREASE * 1.6) * unit(site.id, 9);
         let valley = coverage(site.border - PLATE_VALLEY, PLATE_VALLEY) * (0.35 + 0.65 * unit(inner.id, 10));
         let crease = coverage(site.border - PLATE_CREASE, PLATE_CREASE).max(valley * 0.75);
@@ -217,7 +235,10 @@ const FIBRE_SHARE: f32 = 0.55;
 const SHINE_PLACE: f32 = -0.22;
 const SHINE_WIDTH: f32 = 0.12;
 const SHINE_SOFT: f32 = 0.16;
-const TUBE_FALLOFF: f32 = 0.7;
+const TUBE_FALLOFF: f32 = 0.8;
+const COLLAR_REACH: f32 = 4.5;
+const COLLAR_GLOW: f32 = 0.55;
+const COLLAR_SHADE: f32 = 0.6;
 
 pub struct Tube {
     middle: Vec<(f32, f32)>,
@@ -248,7 +269,7 @@ pub fn tube(spine: &[(f32, f32, f32)], joints: &[f32], stops: &[(f32, u32)]) -> 
         segment: Vec::new(),
         layers: Vec::new(),
         shine: 0.35,
-        grain: 0.35,
+        grain: 0.2,
         gloss: 0.5,
     }
 }
@@ -313,11 +334,12 @@ impl Tube {
         let near = if next == 0 { to - along } else { (along - from).min(to - along) };
         let color = self.paint(point, (across, share, near), (next as u32, half), seed);
         let tilt = JOINT_LEAN * ((-(to - along) / JOINT_LIP).exp() - (-(along - from) / JOINT_LIP).exp());
+        let collar = 1.0 + COLLAR_GLOW * (-(to - along) / COLLAR_REACH).exp() - COLLAR_SHADE * (-(along - from) / COLLAR_REACH).exp();
         let bumps = noise::drift(point * RELIEF_FREQUENCY, 3, seed ^ 0x48) * 0.25;
         Some(Surface {
             height: BODY_BASE + half * facing,
             normal: lift(vec2(across * 0.9, tilt) + bumps),
-            albedo: color * (1.0 - TUBE_FALLOFF * across.abs().powi(5)),
+            albedo: color * ((1.0 - TUBE_FALLOFF * across.abs().powi(5)) * collar),
             gloss: self.gloss,
         })
     }
@@ -355,10 +377,12 @@ impl Tube {
 const LIMB_BASE: f32 = 3.0;
 const LIMB_BRISTLE_FREQUENCY: f32 = 0.5;
 const LIMB_BRISTLE: f32 = 0.5;
+const LIMB_SWELL: f32 = 0.3;
 
 pub struct Limb {
     path: Vec<(Vec2, f32)>,
     color: Color,
+    swell: f32,
     low: Vec2,
     high: Vec2,
 }
@@ -372,12 +396,12 @@ pub fn limb(joints: &[(f32, f32)], from: f32, to: f32, hex: u32, is_curved: bool
     let margin = from.max(to) * 2.0;
     let low = points.iter().copied().fold(Vec2::MAX, Vec2::min) - margin;
     let high = points.iter().copied().fold(Vec2::MIN, Vec2::max) + margin;
-    Limb { path, color: Color::hex(hex), low, high }
+    Limb { path, color: Color::hex(hex), swell: LIMB_SWELL, low, high }
 }
 
 impl Limb {
-    pub fn colored(mut self, color: Color) -> Self {
-        self.color = color;
+    pub fn plain(mut self) -> Self {
+        self.swell = 0.0;
         self
     }
 
@@ -388,7 +412,7 @@ impl Limb {
         let bristle = noise::value(point * LIMB_BRISTLE_FREQUENCY, seed ^ 0x4C).max(0.0).powi(3) * LIMB_BRISTLE;
         let hits = self.path.windows(2).filter_map(|pair| {
             let along = project(point, pair[0].0, pair[1].0);
-            let radius = (pair[0].1 + (pair[1].1 - pair[0].1) * along) * (0.85 + bristle + 0.3 * (2.0 * along - 1.0).powi(4));
+            let radius = (pair[0].1 + (pair[1].1 - pair[0].1) * along) * (0.85 + bristle + self.swell * (2.0 * along - 1.0).powi(4));
             let arm = (point - pair[0].0.lerp(pair[1].0, along)) / radius;
             (arm.length_squared() < 1.0).then_some((arm, radius))
         });
@@ -409,9 +433,9 @@ pub enum Part {
 }
 
 impl Part {
-    pub fn plate_colors(&self) -> Option<&[Color]> {
+    pub fn plated(&self) -> Option<&Shell> {
         match self {
-            Part::Shell(shell) => shell.plates.as_ref().map(|plates| plates.palette.as_slice()),
+            Part::Shell(shell) if shell.plates.is_some() => Some(shell),
             _ => None,
         }
     }
@@ -448,5 +472,11 @@ pub struct Insect {
     pub under: Vec<Part>,
     pub wings: Vec<WingDesign>,
     pub over: Vec<Part>,
-    pub tone: Tone,
+    pub tones: Tones,
+}
+
+#[derive(Clone, Copy)]
+pub struct Tones {
+    pub wings: Tone,
+    pub body: Tone,
 }

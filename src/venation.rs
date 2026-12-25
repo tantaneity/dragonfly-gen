@@ -4,6 +4,7 @@ use glam::{IVec2, Vec2, ivec2, vec2};
 
 pub const STATIONS: [f32; 13] = [0.02, 0.06, 0.12, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.88, 0.94, 0.98];
 const BROAD_BASE: f32 = 40.0;
+const ROUNDING: f32 = 0.07;
 const HINGE: (f32, f32) = (7.0, 9.0);
 const HINGE_REACH: f32 = 27.0;
 const HINGE_SQUEEZE: f32 = 0.6;
@@ -22,11 +23,13 @@ const VEIN_WOBBLE: f32 = 1.6;
 const VEIN_WOBBLE_FREQUENCY: f32 = 0.012;
 const DEEPEST: f32 = 0.55;
 const RAY_STEPS: usize = 40;
-const SPLIT_GAP: f32 = 1.8;
-const MERGE_GAP: f32 = 1.15;
+const SPLIT_GAP: f32 = 1.5;
+const MERGE_GAP: f32 = 0.8;
 const SPLIT_JITTER: f32 = 0.16;
 const SPLIT_DEPTH: u32 = 5;
 const FORK_JITTER: f32 = 3.0;
+const SPROUT: f32 = 5.0;
+const SPROUT_FLOOR: f32 = 0.35;
 const TAPER: f32 = 0.55;
 const OUTSIDE: u16 = 0;
 const WALL: u16 = u16::MAX;
@@ -61,9 +64,20 @@ fn profile(stations: &[f32; 13], u: f32) -> f32 {
         + slope(index + 1) * span * (cube - square)
 }
 
+fn smooth(stations: &[f32; 13]) -> [f32; 13] {
+    std::array::from_fn(|index| {
+        let (before, after) = (stations[index.saturating_sub(1)], stations[(index + 1).min(12)]);
+        let is_tip = index == 0 || index + 2 > stations.len() - 1;
+        if is_tip { stations[index] } else { stations[index] * 0.5 + (before + after) * 0.25 }
+    })
+}
+
 impl Shape {
     pub fn new(length: f32, neck: f32, lead: &[f32; 13], trail: &[f32; 13]) -> Self {
-        let table = |stations| (0..=TABLE_STEPS).map(|step| profile(stations, step as f32 / TABLE_STEPS as f32)).collect();
+        let table = |stations| {
+            let relaxed = smooth(stations);
+            (0..=TABLE_STEPS).map(|step| profile(&relaxed, step as f32 / TABLE_STEPS as f32)).collect()
+        };
         Shape { length, neck, is_broad: trail[0] > BROAD_BASE, lead: table(lead), trail: table(trail) }
     }
 
@@ -75,7 +89,12 @@ impl Shape {
         let t = ((u * self.length + self.neck) / (STATIONS[1] * self.length + self.neck)).clamp(0.0, 1.0);
         let reach = if self.is_broad { trail.min(HINGE_REACH) } else { trail };
         let hinge = HINGE.1 + (reach - HINGE.1) * t;
-        let trail = if self.is_broad && u > 0.0 { self.blade(u).1 } else { hinge };
+        let trail = if self.is_broad && u > 0.0 {
+            let turn = (1.0 - u / ROUNDING).max(0.0);
+            hinge + (self.blade(u).1 - hinge) * (1.0 - turn * turn).sqrt()
+        } else {
+            hinge
+        };
         (-HINGE.0 + (lead + HINGE.0) * t, trail)
     }
 
@@ -410,7 +429,7 @@ impl Network {
         for vein in venation.veins.iter().chain(&venation.sweeps) {
             let path = trace(vein);
             raster.splat(&mut lines, &path, |_| 0.0);
-            raster.splat(&mut thick, &path, |t| vein.width * 0.5 * (1.0 - TAPER * t));
+            raster.splat(&mut thick, &path, |t| vein.width * 0.5 * (1.0 - TAPER * t) * (t * SPROUT).clamp(SPROUT_FLOOR, 1.0));
         }
         let mut filling = Filling { shape, cells, seed, rays: Vec::new() };
         let sweeps: Vec<Vec<Vec2>> = venation.sweeps.iter().map(|vein| resample(&trace(vein))).collect();
@@ -552,9 +571,9 @@ mod tests {
     }
 
     #[test]
-    fn should_follow_the_stations_when_reading_the_outline() {
+    fn should_stay_near_the_stations_when_smoothing_the_outline() {
         let shape = paddle();
-        assert!((shape.edges(0.5).1 - 32.0).abs() < 0.3);
+        assert!((shape.edges(0.5).1 - 32.0).abs() < 1.0);
         assert!(shape.contains(vec2(150.0, 30.0)) && !shape.contains(vec2(150.0, 34.0)));
     }
 }

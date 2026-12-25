@@ -68,7 +68,7 @@ pub fn skin(membrane: u32, vein: u32) -> Skin {
         vein_pigment: Vec::new(),
         cross: 0.8,
         cross_width: 0.45,
-        snap: 0.3,
+        snap: 0.12,
         vary: 0.1,
         billow: 0.3,
         pleat: 0.16,

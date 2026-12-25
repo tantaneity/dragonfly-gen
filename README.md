@@ -10,13 +10,13 @@ A new insect lands every tenth of a second, a hundred in ten seconds. Species co
 
 ## Growing a wing
 
-Wings are the whole point here. Main veins go down first, then rays split between them again and again until the gaps get too narrow to split. The leftover space fills with cells that push each other apart, and that's where the irregular mesh comes from (real wings settle in a similar way, more or less).
+Wings are the whole point here. Main veins go down first, then rays fork between them until each gap is one cell wide. Crossveins climb those gaps like rungs, tidy ladders at the leading edge, looser rows further back. Whatever stays open fills with cells that push each other apart (real wings settle in a similar way, more or less).
 
-Pigment sits on top in soft layers: bands, blotches, a stained root, a small dark stigma near the tip. It can darken along thick veins too. Dew is optional.
+Pigment sits on top in soft layers: bands, blotches, a stained root, a small dark stigma near the tip. Some colors only bleed out of the thick veins, like the red on the flame skimmer. Dew is optional.
 
 ## Bodies
 
-An abdomen is a tube with joints, collars and a waist. The thorax gets broken into little plates, and the wing hinges borrow their colors from it. Eyes are domes with a reflection painted in. Hair where hair belongs.
+An abdomen is a tube with joints, collars and a waist. The thorax gets broken into little rounded plates, and the wing hinges borrow their colors from it. Eyes are domes with a reflection painted in. Hair where hair belongs.
 
 ![species](media/species.png)
 
